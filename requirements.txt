@@ -1,0 +1,5 @@
+flask
+edge-tts
+requests
+google-genai
+

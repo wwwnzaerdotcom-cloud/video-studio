@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>استوديو الفيديو الذكي</title>
+    <style>
+        body { font-family: system-ui, -apple-system, sans-serif; background: #f6f3ee; color: #2c221e; margin: 0; padding: 20px; }
+        .container { max-width: 520px; margin: auto; background: #fffdf9; padding: 24px; border-radius: 20px; box-shadow: 0 8px 25px rgba(0,0,0,0.06); }
+        h1 { font-size: 24px; text-align: center; color: #4a2c18; margin-bottom: 6px; }
+        p.sub { text-align: center; color: #7a685d; font-size: 14px; margin-top: 0; margin-bottom: 20px; }
+        label { display: block; font-weight: bold; margin: 14px 0 6px; font-size: 14px; }
+        input, textarea, select { width: 100%; padding: 12px; border: 1.5px solid #e0d6cc; border-radius: 12px; font-size: 15px; box-sizing: border-box; background: #fff; font-family: inherit; }
+        textarea { height: 100px; resize: vertical; }
+        button, .dl-btn { display: block; width: 100%; padding: 15px; background: #4a2c18; color: #fff; border: none; border-radius: 14px; font-size: 17px; font-weight: bold; margin-top: 16px; cursor: pointer; text-align: center; text-decoration: none; box-sizing: border-box; }
+        button:disabled { background: #9c8c82; }
+        .dl-btn { background: #1e6b3b; display: none; }
+        #status { margin-top: 18px; padding: 14px; border-radius: 12px; background: #f0ebe4; text-align: center; font-size: 14px; display: none; line-height: 1.6; }
+        video { width: 100%; border-radius: 14px; margin-top: 16px; display: none; background: #000; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>🎬 استوديو الفيديو بالذكاء الاصطناعي</h1>
+    <p class="sub">اكتب فكرتك... واستلم الفيديو MP4 جاهزاً</p>
+
+    <label>مفتاح API (يدعم AQ. و AIzaSy):</label>
+    <input type="password" id="apiKey" placeholder="الصق مفتاحك هنا...">
+
+    <label>فكرة الفيديو:</label>
+    <textarea id="idea" placeholder="مثال: قصة قصيرة عن قهوة الصباح وكيف تغير مزاج الإنسان..."></textarea>
+
+    <label>اللهجة:</label>
+    <select id="dialect">
+        <option value="اللهجة اليمنية">يمنية</option>
+        <option value="اللهجة الخليجية البيضاء">خليجية</option>
+        <option value="اللهجة المصرية">مصرية</option>
+        <option value="اللهجة الشامية">شامية</option>
+        <option value="اللغة العربية الفصحى البسيطة">فصحى</option>
+    </select>
+
+    <label>صوت المعلّق:</label>
+    <select id="voice">
+        <option value="ar-SA-HamedNeural">حامد (صوت رجالي فخم)</option>
+        <option value="ar-SA-ZariyahNeural">زارية (صوت نسائي هادئ)</option>
+        <option value="ar-EG-ShakirNeural">شاكر (صوت رجالي مصري)</option>
+        <option value="ar-EG-SalmaNeural">سلمى (صوت نسائي مصري)</option>
+        <option value="ar-AE-HamdanNeural">حمدان (صوت رجالي إماراتي)</option>
+    </select>
+
+    <button id="btn" onclick="startBuild()">✨ اصنع الفيديو الآن</button>
+    <div id="status"></div>
+    <video id="player" controls></video>
+    <a id="downloadLink" class="dl-btn" download>⬇️ حفظ الفيديو MP4 في الهاتف</a>
+</div>
+
+<script>
+    window.onload = () => {
+        const saved = localStorage.getItem("gemini_key");
+        if (saved) document.getElementById("apiKey").value = saved;
+    };
+
+    async function startBuild() {
+        const apiKey = document.getElementById("apiKey").value.trim();
+        const idea = document.getElementById("idea").value.trim();
+        const dialect = document.getElementById("dialect").value;
+        const voice = document.getElementById("voice").value;
+        const btn = document.getElementById("btn");
+        const status = document.getElementById("status");
+        const player = document.getElementById("player");
+        const dl = document.getElementById("downloadLink");
+
+        if (!apiKey || !idea) {
+            alert("يرجى إدخال مفتاح API وفكرة الفيديو أولاً!");
+            return;
+        }
+        localStorage.setItem("gemini_key", apiKey);
+
+        btn.disabled = true;
+        player.style.display = "none";
+        dl.style.display = "none";
+        status.style.display = "block";
+        status.innerHTML = "⏳ جاري كتابة السيناريو وتوليد الصور والصوت والمونتاج على السيرفر...<br>قد يستغرق الأمر من 30 إلى 60 ثانية.";
+
+        try {
+            const res = await fetch("/generate", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ apiKey, idea, dialect, voice })
+            });
+            const data = await res.json();
+            if (data.error) {
+                status.innerHTML = "❌ حدث خطأ: " + data.error;
+            } else {
+                const videoUrl = "/video/" + data.filename;
+                status.innerHTML = "✅ الفيديو جاهز! يمكنك مشاهدته أو حفظه مباشرة:";
+                player.src = videoUrl;
+                player.style.display = "block";
+                dl.href = videoUrl;
+                dl.download = data.filename;
+                dl.style.display = "block";
+            }
+        } catch (e) {
+            status.innerHTML = "❌ تعذر الاتصال بالسيرفر: " + e;
+        }
+        btn.disabled = false;
+    }
+</script>
+</body>
+</html>
+
